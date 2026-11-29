@@ -1,0 +1,293 @@
+<title>RV32I Top-Level Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: same visual system as datapath_map.html. One schematic of riscv.v between the two memories, then port and wire tables, then notes on the current file. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #667085; --line: #c9d0dc;
+  --wire: #3a4456; --ctrl: #2563c9; --hot: #d96b12; --hot-soft: #fbe9da; --ext: #eef1f6;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.muted { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 6px; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picker span { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.picker button { font: 500 14px var(--mono); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer; }
+.picker button:hover { border-color: var(--hot); }
+.picker button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+.picker button:focus-visible { outline: 2px solid var(--ctrl); outline-offset: 2px; }
+
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+svg.dp { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.explain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.explain .what { font-family: var(--mono); font-size: 14px; color: var(--hot); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+
+/* SVG parts, styled from page CSS */
+.w { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .45; transition: stroke .15s, opacity .15s; }
+.w.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.bus { stroke-width: 4; }
+.bus.on { stroke-width: 5; }
+.blk { fill: var(--panel); stroke: currentColor; stroke-width: 1.6; }
+.extb { fill: var(--ext); stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 5 4; }
+.dot { fill: currentColor; }
+.t { fill: var(--fg); font: 600 13px var(--sans); }
+.ts { fill: var(--muted); font: 400 10.5px var(--mono); }
+.tw { fill: var(--fg); font: 500 11px var(--mono); }
+.tp { fill: var(--muted); font: 400 10px var(--mono); }
+.c { stroke: var(--ctrl); stroke-width: 1.6; fill: none; }
+.ct { fill: var(--ctrl); font: 500 11px var(--mono); }
+.pin { fill: var(--panel); stroke: var(--fg); stroke-width: 1.4; }
+.bw { stroke: var(--fg); stroke-width: 1.3; }
+.bwt { fill: var(--fg); font: 600 10px var(--mono); }
+.arr { fill: currentColor; } .arr-on { fill: var(--hot); } .arr-c { fill: var(--ctrl); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td code { white-space: nowrap; }
+tbody tr.hl td { background: var(--hot-soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+.bits { display: grid; grid-template-columns: 7fr 5fr 5fr 3fr 5fr 7fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.bits div { padding: 8px 4px; text-align: center; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bits div:last-child { border-right: 0; }
+.bits b { font: 600 13px var(--mono); }
+.bits small { font: 400 11px var(--mono); color: var(--muted); }
+.bits .rf { background: var(--hot-soft); }
+
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li { padding-left: 4px; }
+ol.steps .chk { display: block; color: var(--muted); font-size: 13.5px; }
+ul.gotchas { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 640px) { .explain { grid-template-columns: 1fr; } h1 { font-size: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .w { transition: none; } }
+</style>
+<style>
+.cw { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: .75; }
+.cbox { fill: var(--panel); stroke: currentColor; stroke-width: 1.8; }
+.chip { fill: var(--ext); stroke: currentColor; stroke-width: 1.2; }
+.tl { fill: var(--fg); font: 600 15px var(--display); }
+.tf { fill: var(--ext); stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 6 4; }
+.cw.c { stroke: var(--ctrl); opacity: 1; }
+svg.top { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>RV32I Top-Level Map</h1>
+    <p class="muted"><code>riscv.v</code> is the CPU: it holds the controller and the datapath and wires them together. The two memories sit outside it, in <code>top.v</code> or the testbench. That matches Harris &amp; Harris and keeps the CPU's ports the same when you pipeline it later.</p>
+  </header>
+
+  <div class="stage">
+    <div class="legend">
+      <span><i style="border-color:var(--wire)"></i>data wire</span>
+      <span><i style="border-color:var(--ctrl)"></i>control signal (controller → datapath or dmem)</span>
+      <span><i style="border-color:var(--wire);border-top-style:dashed"></i>outside riscv.v</span>
+      <span><b class="mono" style="color:var(--fg)">/4</b> width in bits</span>
+      <span><b class="mono" style="color:var(--fg)">▪</b> port of riscv.v</span>
+    </div>
+    <figure>
+      <div class="scroll">
+      <svg class="top" viewBox="0 0 1000 600" role="img" aria-label="Top level: imem on the left, dmem on the right, riscv.v in the middle. Inside riscv.v the controller sits above the datapath. The datapath sends pc to imem, and imem returns instr, which goes to the datapath and, as op, funct3 and funct7b5 slices, to the controller. Seven control signals go down from controller to datapath and four flags go up. The controller's memwrite goes to dmem. The datapath sends aluresult and writedata to dmem and gets readdata back. clk and rst come in from the bottom.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr-c" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <!-- top.v frame -->
+        <rect class="tf" x="10" y="10" width="980" height="580" rx="8"/>
+        <text class="tl" x="26" y="36">top.v / testbench</text>
+
+        <!-- riscv.v -->
+        <rect class="cbox" x="190" y="50" width="620" height="490" rx="6"/>
+        <text class="tl" x="206" y="74">riscv.v</text>
+
+        <!-- controller -->
+        <rect class="blk" x="260" y="90" width="510" height="120" rx="4"/>
+        <text class="t" x="515" y="112" text-anchor="middle">controller</text>
+        <rect class="chip" x="330" y="125" width="120" height="60" rx="3"/>
+        <text class="t" x="390" y="152" text-anchor="middle">maindec</text>
+        <text class="ts" x="390" y="168" text-anchor="middle">op → controls</text>
+        <rect class="chip" x="470" y="125" width="120" height="60" rx="3"/>
+        <text class="t" x="530" y="152" text-anchor="middle">aludec</text>
+        <text class="ts" x="530" y="168" text-anchor="middle">→ aluctrl</text>
+        <rect class="chip" x="610" y="125" width="120" height="60" rx="3"/>
+        <text class="t" x="670" y="152" text-anchor="middle">branch</text>
+        <text class="ts" x="670" y="168" text-anchor="middle">flags → taken</text>
+        <text class="tp" x="264" y="124">op</text>
+        <text class="tp" x="264" y="154">funct3</text>
+        <text class="tp" x="264" y="184">funct7b5</text>
+
+        <!-- datapath -->
+        <rect class="blk" x="260" y="290" width="510" height="180" rx="4"/>
+        <text class="t" x="515" y="372" text-anchor="middle">datapath</text>
+        <text class="ts" x="515" y="392" text-anchor="middle">pcreg · pcadd4 · pcaddbranch · pcmux · regfile</text>
+        <text class="ts" x="515" y="408" text-anchor="middle">ext · srcamux · srcbmux · alu · resultmux</text>
+        <text class="tp" x="266" y="334">pc</text>
+        <text class="tp" x="266" y="394">instr</text>
+        <text class="tp" x="764" y="334" text-anchor="end">aluresult</text>
+        <text class="tp" x="764" y="374" text-anchor="end">writedata</text>
+        <text class="tp" x="764" y="414" text-anchor="end">readdata</text>
+        <text class="tp" x="320" y="464" text-anchor="middle">clk</text>
+        <text class="tp" x="380" y="464" text-anchor="middle">rst</text>
+
+        <!-- control signals: controller -> datapath -->
+        <g>
+          <path class="cw c" d="M300 210V234"/><path class="cw c" d="M300 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="300" y="248" text-anchor="middle">regwrite</text><text class="ts" x="300" y="261" text-anchor="middle">/1</text>
+          <path class="cw c" d="M360 210V234"/><path class="cw c" d="M360 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="360" y="248" text-anchor="middle">immsrc</text><text class="ts" x="360" y="261" text-anchor="middle">/3</text>
+          <path class="cw c" d="M420 210V234"/><path class="cw c" d="M420 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="420" y="248" text-anchor="middle">alusrca</text><text class="ts" x="420" y="261" text-anchor="middle">/2</text>
+          <path class="cw c" d="M480 210V234"/><path class="cw c" d="M480 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="480" y="248" text-anchor="middle">alusrcb</text><text class="ts" x="480" y="261" text-anchor="middle">/1</text>
+          <path class="cw c" d="M540 210V234"/><path class="cw c" d="M540 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="540" y="248" text-anchor="middle">aluctrl</text><text class="ts" x="540" y="261" text-anchor="middle">/4</text>
+          <path class="cw c" d="M600 210V234"/><path class="cw c" d="M600 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="600" y="248" text-anchor="middle">resultsrc</text><text class="ts" x="600" y="261" text-anchor="middle">/2</text>
+          <path class="cw c" d="M660 210V234"/><path class="cw c" d="M660 268V288" marker-end="url(#ac)"/>
+          <text class="ct" x="660" y="248" text-anchor="middle">pcsrc</text><text class="ts" x="660" y="261" text-anchor="middle">/2</text>
+        </g>
+        <!-- flags: datapath -> controller -->
+        <path class="cw" d="M730 290V268"/><path class="cw" d="M730 234V212" marker-end="url(#a)"/>
+        <text class="tw" x="730" y="248" text-anchor="middle">Z N V C</text><text class="ts" x="730" y="261" text-anchor="middle">/4 flags</text>
+
+        <!-- imem -->
+        <rect class="extb" x="40" y="300" width="110" height="120" rx="3"/>
+        <text class="t" x="95" y="352" text-anchor="middle">imem</text>
+        <text class="ts" x="95" y="370" text-anchor="middle">read only</text>
+        <text class="tp" x="46" y="334">A</text><text class="tp" x="144" y="394" text-anchor="end">RD</text>
+
+        <!-- pc and instr -->
+        <path class="cw" d="M260 330H152" marker-end="url(#a)"/>
+        <text class="tw" x="158" y="323">pc</text><text class="ts" x="230" y="323" text-anchor="end">/32</text>
+        <path class="cw" d="M150 390H258" marker-end="url(#a)"/>
+        <text class="tw" x="158" y="383">instr</text><text class="ts" x="210" y="383" text-anchor="end">/32</text>
+        <path class="cw" d="M215 390V120H258" marker-end="url(#a)"/>
+        <path class="cw" d="M215 150H258" marker-end="url(#a)"/>
+        <path class="cw" d="M215 180H258" marker-end="url(#a)"/>
+        <circle class="dot" cx="215" cy="390" r="3.4"/>
+        <circle class="dot" cx="215" cy="150" r="3"/>
+        <circle class="dot" cx="215" cy="180" r="3"/>
+        <text class="tp" x="220" y="115">[6:0]</text>
+        <text class="tp" x="220" y="145">[14:12]</text>
+        <text class="tp" x="220" y="175">[30]</text>
+
+        <!-- dmem -->
+        <rect class="extb" x="840" y="300" width="120" height="150" rx="3"/>
+        <text class="t" x="900" y="384" text-anchor="middle">dmem</text>
+        <text class="ts" x="900" y="400" text-anchor="middle">write on clk edge</text>
+        <text class="tp" x="846" y="334">A</text><text class="tp" x="846" y="374">WD</text>
+        <text class="tp" x="846" y="414">RD</text><text class="tp" x="900" y="316" text-anchor="middle">WE</text>
+
+        <!-- memwrite: controller -> dmem -->
+        <path class="cw c" d="M770 120H900V298" marker-end="url(#ac)"/>
+        <text class="ct" x="826" y="112">memwrite</text><text class="ts" x="906" y="160">/1</text>
+
+        <!-- datapath <-> dmem -->
+        <path class="cw" d="M770 330H838" marker-end="url(#a)"/>
+        <path class="cw" d="M770 370H838" marker-end="url(#a)"/>
+        <path class="cw" d="M840 410H772" marker-end="url(#a)"/>
+        <text class="ts" x="826" y="324" text-anchor="end">/32</text>
+        <text class="ts" x="826" y="364" text-anchor="end">/32</text>
+        <text class="ts" x="826" y="404" text-anchor="end">/32</text>
+
+        <!-- clk / rst -->
+        <path class="cw" d="M320 575V472" marker-end="url(#a)"/>
+        <path class="cw" d="M380 575V472" marker-end="url(#a)"/>
+        <text class="tw" x="326" y="570">clk</text><text class="tw" x="386" y="570">rst</text>
+        <path class="cw" d="M900 575V452" marker-end="url(#a)"/>
+        <text class="tw" x="906" y="570">clk</text>
+
+        <!-- riscv.v ports -->
+        <rect class="pin" x="187" y="327" width="6" height="6"/>
+        <rect class="pin" x="187" y="387" width="6" height="6"/>
+        <rect class="pin" x="807" y="117" width="6" height="6"/>
+        <rect class="pin" x="807" y="327" width="6" height="6"/>
+        <rect class="pin" x="807" y="367" width="6" height="6"/>
+        <rect class="pin" x="807" y="407" width="6" height="6"/>
+        <rect class="pin" x="317" y="537" width="6" height="6"/>
+        <rect class="pin" x="377" y="537" width="6" height="6"/>
+      </svg>
+      </div>
+      <figcaption>Everything inside the solid box is <code>riscv.v</code>. The squares on its edge are its 8 ports. Every other line inside it is an internal <code>wire</code>.</figcaption>
+    </figure>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>riscv.v ports</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>port</th><th>dir</th><th>width</th><th>connects to</th></tr></thead>
+        <tbody>
+          <tr><td><code>clk</code></td><td>in</td><td class="num">1</td><td>datapath (pcreg, regfile)</td></tr>
+          <tr><td><code>rst</code></td><td>in</td><td class="num">1</td><td>datapath (pcreg)</td></tr>
+          <tr><td><code>instr</code></td><td>in</td><td class="num">32</td><td>imem RD. Whole word to datapath, slices to controller</td></tr>
+          <tr><td><code>readdata</code></td><td>in</td><td class="num">32</td><td>dmem RD → datapath</td></tr>
+          <tr><td><code>pc</code></td><td>out</td><td class="num">32</td><td>datapath → imem A</td></tr>
+          <tr><td><code>memwrite</code></td><td>out</td><td class="num">1</td><td>controller → dmem WE</td></tr>
+          <tr><td><code>aluresult</code></td><td>out</td><td class="num">32</td><td>datapath → dmem A</td></tr>
+          <tr><td><code>writedata</code></td><td>out</td><td class="num">32</td><td>datapath → dmem WD</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section>
+      <h2>Internal wires</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>signal</th><th>width</th><th>from → to</th></tr></thead>
+        <tbody>
+          <tr><td><code>regwrite</code>, <code>alusrcb</code></td><td class="num">1</td><td>controller → datapath</td></tr>
+          <tr><td><code>alusrca</code>, <code>resultsrc</code>, <code>pcsrc</code></td><td class="num">2</td><td>controller → datapath</td></tr>
+          <tr><td><code>immsrc</code></td><td class="num">3</td><td>controller → datapath</td></tr>
+          <tr><td><code>aluctrl</code></td><td class="num">4</td><td>controller → datapath</td></tr>
+          <tr><td><code>zero</code>, <code>negative</code>, <code>overflow</code>, <code>carry</code></td><td class="num">1 each</td><td>datapath → controller</td></tr>
+          <tr><td><code>op</code> = <code>instr[6:0]</code></td><td class="num">7</td><td>slice, no wire needed</td></tr>
+          <tr><td><code>funct3</code> = <code>instr[14:12]</code></td><td class="num">3</td><td>slice, no wire needed</td></tr>
+          <tr><td><code>funct7b5</code> = <code>instr[30]</code></td><td class="num">1</td><td>slice, no wire needed</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Notes on the current riscv.v</h2>
+    <ul class="gotchas">
+      <li>Lines 7–13 and 16–22 are the port lists of controller and datapath pasted in. riscv.v doesn't redeclare its children's ports. It needs its own 8 ports in the header and one <code>wire</code> line per group in the table above.</li>
+      <li>Line 14: <code>.carrry()</code> has three r's. The port is <code>carry</code>.</li>
+      <li>Connect the instruction slices straight into the controller ports, e.g. <code>.op(instr[6:0])</code>. They don't need their own wires.</li>
+      <li><code>memwrite</code> leaves riscv.v for dmem. It never goes into the datapath.</li>
+      <li>Every wire name appears twice in riscv.v: once on the controller instance, once on the datapath instance (or the riscv.v port list). A name used only once means something is unconnected.</li>
+      <li>Memories: imem reads combinationally and loads the program with <code>$readmemh</code>. dmem reads combinationally and writes on the clock edge when <code>memwrite</code> is 1.</li>
+      <li>Later, for lb/lh/sb/sh: the memory side needs <code>funct3</code> to know the width. That will add a port or a load/store unit. Leave it out for now.</li>
+    </ul>
+  </section>
+</div>
