@@ -1,0 +1,320 @@
+<title>dmem Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: same visual system as datapath_map.html. One schematic with an instruction picker, then what goes in the file, then gotchas. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #667085; --line: #c9d0dc;
+  --wire: #3a4456; --ctrl: #2563c9; --hot: #d96b12; --hot-soft: #fbe9da; --ext: #eef1f6;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.muted { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 6px; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picker span { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.picker button { font: 500 14px var(--mono); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer; }
+.picker button:hover { border-color: var(--hot); }
+.picker button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+.picker button:focus-visible { outline: 2px solid var(--ctrl); outline-offset: 2px; }
+
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+svg.dp { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.explain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.explain .what { font-family: var(--mono); font-size: 14px; color: var(--hot); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+
+/* SVG parts, styled from page CSS */
+.w { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .45; transition: stroke .15s, opacity .15s; }
+.w.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.bus { stroke-width: 4; }
+.bus.on { stroke-width: 5; }
+.blk { fill: var(--panel); stroke: currentColor; stroke-width: 1.6; }
+.extb { fill: var(--ext); stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 5 4; }
+.dot { fill: currentColor; }
+.t { fill: var(--fg); font: 600 13px var(--sans); }
+.ts { fill: var(--muted); font: 400 10.5px var(--mono); }
+.tw { fill: var(--fg); font: 500 11px var(--mono); }
+.tp { fill: var(--muted); font: 400 10px var(--mono); }
+.c { stroke: var(--ctrl); stroke-width: 1.6; fill: none; }
+.ct { fill: var(--ctrl); font: 500 11px var(--mono); }
+.pin { fill: var(--panel); stroke: var(--fg); stroke-width: 1.4; }
+.bw { stroke: var(--fg); stroke-width: 1.3; }
+.bwt { fill: var(--fg); font: 600 10px var(--mono); }
+.arr { fill: currentColor; } .arr-on { fill: var(--hot); } .arr-c { fill: var(--ctrl); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td code { white-space: nowrap; }
+tbody tr.hl td { background: var(--hot-soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+.bits { display: grid; grid-template-columns: 7fr 5fr 5fr 3fr 5fr 7fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.bits div { padding: 8px 4px; text-align: center; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bits div:last-child { border-right: 0; }
+.bits b { font: 600 13px var(--mono); }
+.bits small { font: 400 11px var(--mono); color: var(--muted); }
+.bits .rf { background: var(--hot-soft); }
+
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li { padding-left: 4px; }
+ol.steps .chk { display: block; color: var(--muted); font-size: 13.5px; }
+ul.gotchas { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 640px) { .explain { grid-template-columns: 1fr; } h1 { font-size: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .w { transition: none; } }
+</style>
+<style>
+.cw { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: .75; }
+.cw.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.fld { fill: var(--panel); stroke: currentColor; stroke-width: 1.4; }
+.fld.on { fill: var(--hot-soft); stroke: var(--hot); }
+.fld.off { fill: var(--ext); }
+.row { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+.row.on { fill: var(--hot-soft); stroke: var(--hot); stroke-width: 1.6; }
+.hexl { fill: var(--fg); font: 400 11px var(--mono); }
+.tv { fill: var(--hot); font: 600 12px var(--mono); }
+svg.im { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+.steps code { white-space: nowrap; }
+</style>
+<style>
+.cw.c { stroke: var(--ctrl); opacity: 1; }
+.cw.c.on { stroke: var(--hot); }
+.cw.dim { opacity: .3; }
+.row.wr { fill: var(--hot-soft); stroke: var(--ctrl); stroke-dasharray: 4 3; }
+.hexl.new { fill: var(--hot); font-weight: 600; }
+.note { fill: var(--muted); font: 400 10.5px var(--mono); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>dmem Map</h1>
+    <p class="muted">Data memory for the single-cycle core. It is the same 64-word array as imem, with a write port added. Reads have no clock: <code>rd</code> always shows the word at <code>a</code>. Writes happen only on a rising clock edge, and only when <code>we</code> is 1. Step through a store and a load to see the difference.</p>
+  </header>
+
+  <div class="stage">
+    <div class="picker" role="group" aria-label="Instruction">
+      <span>Cycle</span>
+      <button data-s="0">addi x2,x0,5</button>
+      <button data-s="1">sw x4,100(x0) · before edge</button>
+      <button data-s="2">sw · after clk edge</button>
+      <button data-s="3">lw x5,100(x0)</button>
+    </div>
+    <div class="explain">
+      <div>
+        <div class="what" id="what"></div>
+        <p id="why"></p>
+      </div>
+      <div class="legend">
+        <span><i style="border-color:var(--hot)"></i>active this cycle</span>
+        <span><i style="border-color:var(--ctrl)"></i>control input</span>
+        <span><i style="border-color:var(--wire);border-top-style:dashed"></i>outside dmem.v</span>
+      </div>
+    </div>
+
+    <figure>
+      <div class="scroll">
+      <svg class="im" viewBox="0 0 1000 440" role="img" aria-label="dmem: the 32-bit address a from the ALU is split into bits 31 to 8, ignored, bits 7 to 2, a 6-bit index, and bits 1 to 0, ignored. The index selects one of 64 words in RAM for both reading and writing. writedata goes to the WD input and memwrite to the WE input. On a rising clock edge, if WE is 1, WD is stored at the index. The word at the index always drives rd, which goes to the result mux.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arr-on" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr-c" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <rect class="blk" x="150" y="20" width="700" height="390" rx="6" style="fill:none"/>
+        <text class="t" x="166" y="42">dmem.v</text>
+
+        <!-- a source -->
+        <rect class="extb" x="14" y="86" width="100" height="58" rx="3"/>
+        <text class="t" x="64" y="111" text-anchor="middle">alu</text>
+        <text class="ts" x="64" y="128" text-anchor="middle">aluresult</text>
+        <path class="cw on" d="M114 115H188" marker-end="url(#ah)"/>
+        <text class="tw" x="124" y="107">a</text><text class="ts" x="146" y="107">/32</text>
+        <rect class="pin" x="147" y="112" width="6" height="6"/>
+
+        <!-- fields -->
+        <rect class="fld off" x="190" y="95" width="150" height="40"/>
+        <rect class="fld on"  x="340" y="95" width="90"  height="40"/>
+        <rect class="fld off" x="430" y="95" width="50"  height="40"/>
+        <text class="tp" x="196" y="89">31</text><text class="tp" x="334" y="89" text-anchor="end">8</text>
+        <text class="tp" x="346" y="89">7</text><text class="tp" x="424" y="89" text-anchor="end">2</text>
+        <text class="tp" x="436" y="89">1</text><text class="tp" x="474" y="89" text-anchor="end">0</text>
+        <text class="tv" id="f-hi" x="265" y="120" text-anchor="middle"></text>
+        <text class="tv" id="f-ix" x="385" y="120" text-anchor="middle"></text>
+        <text class="tv" id="f-lo" x="455" y="120" text-anchor="middle"></text>
+        <text class="ts" x="265" y="152" text-anchor="middle">ignored</text>
+        <text class="ts" x="455" y="152" text-anchor="middle">ignored</text>
+        <text class="ts" x="455" y="166" text-anchor="middle">(word only)</text>
+
+        <!-- index -->
+        <path class="cw on" d="M385 135V190H556" marker-end="url(#ah)"/>
+        <text class="tw" x="396" y="183">index = a[7:2]</text><text class="ts" x="530" y="183" text-anchor="end">/6</text>
+        <text class="tp" x="552" y="206" text-anchor="end">A</text>
+
+        <!-- wd -->
+        <rect class="extb" x="14" y="250" width="100" height="58" rx="3"/>
+        <text class="t" x="64" y="275" text-anchor="middle">regfile</text>
+        <text class="ts" x="64" y="292" text-anchor="middle">rd2 = writedata</text>
+        <path class="cw" id="w-wd" d="M114 280H556"/>
+        <text class="tw" x="124" y="272">wd</text><text class="ts" x="146" y="272">/32</text>
+        <text class="tv" id="v-wd" x="200" y="272"></text>
+        <rect class="pin" x="147" y="277" width="6" height="6"/>
+        <text class="tp" x="552" y="296" text-anchor="end">WD</text>
+
+        <!-- we -->
+        <rect class="extb" x="14" y="320" width="100" height="58" rx="3"/>
+        <text class="t" x="64" y="345" text-anchor="middle">controller</text>
+        <text class="ts" x="64" y="362" text-anchor="middle">memwrite</text>
+        <path class="cw c" id="w-we" d="M114 350H556"/>
+        <text class="ct" x="124" y="342">we</text><text class="ts" x="146" y="342">/1</text>
+        <text class="tv" id="v-we" x="200" y="342"></text>
+        <rect class="pin" x="147" y="347" width="6" height="6"/>
+        <text class="tp" x="552" y="366" text-anchor="end">WE</text>
+
+        <!-- RAM -->
+        <rect class="blk" x="558" y="56" width="220" height="334" rx="4"/>
+        <text class="t" x="668" y="76" text-anchor="middle">RAM [0:63]</text>
+        <text class="ts" x="668" y="92" text-anchor="middle">64 × reg [31:0]</text>
+        <text class="tp" x="574" y="112">idx</text><text class="tp" x="606" y="112">byte addr</text><text class="tp" x="762" y="112" text-anchor="end">word</text>
+        <g id="rows"></g>
+        <text class="note" x="668" y="344" text-anchor="middle">always @(posedge clk)</text>
+        <text class="note" x="668" y="358" text-anchor="middle">if (we) ram[index] ← wd</text>
+        <polyline fill="none" stroke="currentColor" stroke-width="1.3" points="660,390 668,382 676,390"/>
+
+        <!-- clk -->
+        <path class="cw" id="w-clk" d="M668 432V392" marker-end="url(#a)"/>
+        <text class="tw" x="676" y="428">clk</text>
+        <rect class="pin" x="665" y="407" width="6" height="6"/>
+
+        <!-- rd -->
+        <path class="cw on" id="out" d="M778 140H900" marker-end="url(#ah)"/>
+        <rect class="pin" id="outpin" x="847" y="137" width="6" height="6"/>
+        <text class="tw" id="outlbl" x="860" y="132">rd /32</text>
+        <text class="ts" id="outlbl2" x="860" y="156">→ resultmux</text>
+        <text class="tv" id="outval" x="860" y="172"></text>
+      </svg>
+      </div>
+    </figure>
+  </div>
+
+  <section>
+    <h2>What goes in dmem.v</h2>
+    <ol class="steps">
+      <li><b>Ports.</b> In: <code>clk</code>, <code>we</code>, <code>a</code> [31:0], <code>wd</code> [31:0]. Out: <code>rd</code> [31:0].</li>
+      <li><b>Storage.</b> The same 64 × <code>reg [31:0]</code> array as imem.</li>
+      <li><b>Index.</b> <code>a[7:2]</code>, same as imem. Reads and writes share it, so there is one address for both.</li>
+      <li><b>Read.</b> One continuous assign: <code>rd</code> gets the array entry at the index. Same line as imem.</li>
+      <li><b>Write.</b> An <code>always @(posedge clk)</code> block with an <code>if (we)</code> inside, storing <code>wd</code> at the index with <code>&lt;=</code>. This is your regfile's write block without the x0 check.</li>
+      <li><b>No file.</b> No <code>$readmemh</code> needed. The program fills dmem with its own stores.</li>
+    </ol>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Why it is built this way</h2>
+      <ul class="gotchas">
+        <li><b>Read without a clock.</b> lw has to get its word and write it to the register file in the same cycle, so the read can't wait for an edge.</li>
+        <li><b>Write on the edge.</b> A store has to happen exactly once per sw. If the write were combinational, the RAM would change all through the cycle while the address and data settle. On the edge, everything is stable and the write lands once.</li>
+        <li><b>Same as regfile.</b> regfile is a 32-word memory with two read ports and one write port. dmem is a 64-word memory with one of each. If regfile makes sense, dmem does too.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Gotchas</h2>
+      <ul class="gotchas">
+        <li><b>It reads every cycle.</b> <code>a</code> is the ALU result, so on an add dmem reads some random word. Harmless: <code>resultsrc</code> doesn't pick it and <code>we</code> is 0.</li>
+        <li><b>Starts as X.</b> Every word is X until something stores to it. A lw before any sw returns X.</li>
+        <li><b>Use <code>&lt;=</code> in the write.</b> Nonblocking, like the regfile and pcreg. Blocking <code>=</code> in a clocked block can cause races in simulation.</li>
+        <li><b>Low bits dropped.</b> Address 0x66 hits the same word as 0x64. Fine while everything is lw/sw. lb/lh/sb/sh will need bits [1:0] and byte enables later.</li>
+        <li><b>Wrap.</b> Same as imem: address 0x164 lands on word 25 again.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const SHOWN = [0, 1, null, 25, null, 63];
+const ROW_Y0 = 120, ROW_H = 34;
+const S = [
+  { a: 5,   we: 0, wd: "00000005", mem25: "xxxxxxxx", pend: false, out: true,
+    what: "addi x2,x0,5 → a = 0x005 → index 1, we = 0",
+    why: "Not a memory instruction, but aluresult still drives a, so dmem reads word 1 (still X). resultsrc picks the ALU, so nothing uses rd, and we = 0 means nothing is written. Bits [1:0] = 01 are ignored." },
+  { a: 100, we: 1, wd: "00000011", mem25: "xxxxxxxx", pend: true, out: false,
+    what: "sw x4,100(x0) → a = 0x064 → index 25, we = 1, wd = 0x11",
+    why: "During the cycle the write is only waiting. Word 25 still holds its old value, and rd shows it. Nobody uses rd on a store." },
+  { a: 100, we: 1, wd: "00000011", mem25: "00000011", pend: false, out: false,
+    what: "rising clk edge with we = 1 → ram[25] ← 0x00000011",
+    why: "At the edge the always block runs once and stores 17 in word 25. The testbench sees this write (address 100, data 17) and prints PASS. rd now shows the new value too, since the read follows the array." },
+  { a: 100, we: 0, wd: "xxxxxxxx", mem25: "00000011", pend: false, out: true,
+    what: "lw x5,100(x0) → a = 0x064 → index 25, we = 0 → rd = 0x00000011",
+    why: "Load: the read path is all that matters. rd shows word 25 right away, resultsrc = 01 sends it to the register file, and x5 gets 17 at the next edge." },
+];
+const rowsG = document.getElementById("rows");
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+const rows = {};
+SHOWN.forEach((idx, i) => {
+  const y = ROW_Y0 + i * ROW_H;
+  if (idx === null) { rowsG.appendChild(el("text", {class: "ts", x: 668, y: y + 21, "text-anchor": "middle"}, "⋮")); return; }
+  const r = el("rect", {class: "row", x: 568, y: y + 3, width: 200, height: ROW_H - 6, rx: 3});
+  rowsG.appendChild(r);
+  rowsG.appendChild(el("text", {class: "tw", x: 576, y: y + 21}, String(idx)));
+  rowsG.appendChild(el("text", {class: "tp", x: 606, y: y + 21}, "0x" + (idx * 4).toString(16).toUpperCase().padStart(3, "0")));
+  const v = el("text", {class: "hexl", x: 762, y: y + 21, "text-anchor": "end"}, "xxxxxxxx");
+  rowsG.appendChild(v);
+  rows[idx] = {r, v, y: y + ROW_H / 2};
+});
+const bin = (v, n) => v.toString(2).padStart(n, "0");
+const $ = id => document.getElementById(id);
+function show(i) {
+  const s = S[i], idx = (s.a >> 2) & 63;
+  $("f-hi").textContent = "0x" + (s.a >> 8).toString(16).toUpperCase();
+  $("f-ix").textContent = bin(idx, 6);
+  $("f-lo").textContent = bin(s.a & 3, 2);
+  rows[25].v.textContent = s.mem25;
+  rows[25].v.classList.toggle("new", i === 2);
+  for (const k in rows) { rows[k].r.classList.toggle("on", Number(k) === idx && !s.pend); rows[k].r.classList.toggle("wr", Number(k) === idx && s.pend); }
+  $("w-wd").classList.toggle("on", s.we === 1); $("w-wd").classList.toggle("dim", s.we === 0);
+  $("w-we").classList.toggle("on", s.we === 1);
+  $("w-clk").classList.toggle("on", i === 2);
+  $("v-wd").textContent = s.wd; $("v-we").textContent = String(s.we);
+  const y = rows[idx].y, out = $("out");
+  out.setAttribute("d", `M778 ${y}H900`);
+  out.classList.toggle("on", s.out); out.classList.toggle("dim", !s.out);
+  out.setAttribute("marker-end", s.out ? "url(#ah)" : "url(#a)");
+  $("outpin").setAttribute("y", y - 3);
+  $("outlbl").setAttribute("y", y - 8); $("outlbl2").setAttribute("y", y + 16); $("outval").setAttribute("y", y + 32);
+  const word = idx === 25 ? s.mem25 : "xxxxxxxx";
+  $("outval").textContent = s.out ? word : word + " (unused)";
+  $("what").textContent = s.what; $("why").textContent = s.why;
+  document.querySelectorAll(".picker button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.s) === i)));
+}
+document.querySelectorAll(".picker button").forEach(b => b.addEventListener("click", () => show(Number(b.dataset.s))));
+show(1);
+</script>

@@ -18,6 +18,10 @@ module riscv(
 
     controller riscvcontroller(.op(op), .funct3(funct3), .funct7b5(funct7b5), .zero(zero), .negative(negative), .overflow(overflow), .carry(carry), .regwrite(regwrite), .memwrite(memwrite), .alusrcb(alusrcb), .resultsrc(resultsrc), .alusrca(alusrca), .pcsrc(pcsrc), .immsrc(immsrc), .aluctrl(aluctrl));
     
-    datapath riscvdatapath(.clk(), .rst(), .alusrcb(), .regwrite(), .resultsrc(), .pcsrc(), .alusrca(), .immsrc(), .aluctrl(), .instr(), readdata(), .zero(), .negative(), .overflow(), .carry(), .aluresult(), .writedata(), .pc());
+    datapath riscvdatapath(.clk(clk), .rst(rst), .alusrcb(alusrcb), .regwrite(regwrite), .resultsrc(resultsrc), .pcsrc(pcsrc), .alusrca(alusrca), .immsrc(immsrc), .aluctrl(aluctrl), .instr(instr), .readdata(readdata), .zero(zero), .negative(negative), .overflow(overflow), .carry(carry), .aluresult(aluresult), .writedata(writedata), .pc(pc));
+
+    imem riscvimem(.pc(pc), .rd(instr));
+    
+    dmem riscvdmem(.clk(clk), .we(memwrite), .a(aluresult), .wd(writedata), .rd(resultmux));
 
 endmodule

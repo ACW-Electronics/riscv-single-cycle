@@ -1,0 +1,288 @@
+<title>imem Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: same visual system as datapath_map.html. One schematic with a PC picker, then what goes in the file, then gotchas. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #667085; --line: #c9d0dc;
+  --wire: #3a4456; --ctrl: #2563c9; --hot: #d96b12; --hot-soft: #fbe9da; --ext: #eef1f6;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.muted { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 6px; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picker span { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.picker button { font: 500 14px var(--mono); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer; }
+.picker button:hover { border-color: var(--hot); }
+.picker button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+.picker button:focus-visible { outline: 2px solid var(--ctrl); outline-offset: 2px; }
+
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+svg.dp { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.explain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.explain .what { font-family: var(--mono); font-size: 14px; color: var(--hot); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+
+/* SVG parts, styled from page CSS */
+.w { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .45; transition: stroke .15s, opacity .15s; }
+.w.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.bus { stroke-width: 4; }
+.bus.on { stroke-width: 5; }
+.blk { fill: var(--panel); stroke: currentColor; stroke-width: 1.6; }
+.extb { fill: var(--ext); stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 5 4; }
+.dot { fill: currentColor; }
+.t { fill: var(--fg); font: 600 13px var(--sans); }
+.ts { fill: var(--muted); font: 400 10.5px var(--mono); }
+.tw { fill: var(--fg); font: 500 11px var(--mono); }
+.tp { fill: var(--muted); font: 400 10px var(--mono); }
+.c { stroke: var(--ctrl); stroke-width: 1.6; fill: none; }
+.ct { fill: var(--ctrl); font: 500 11px var(--mono); }
+.pin { fill: var(--panel); stroke: var(--fg); stroke-width: 1.4; }
+.bw { stroke: var(--fg); stroke-width: 1.3; }
+.bwt { fill: var(--fg); font: 600 10px var(--mono); }
+.arr { fill: currentColor; } .arr-on { fill: var(--hot); } .arr-c { fill: var(--ctrl); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td code { white-space: nowrap; }
+tbody tr.hl td { background: var(--hot-soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+.bits { display: grid; grid-template-columns: 7fr 5fr 5fr 3fr 5fr 7fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.bits div { padding: 8px 4px; text-align: center; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bits div:last-child { border-right: 0; }
+.bits b { font: 600 13px var(--mono); }
+.bits small { font: 400 11px var(--mono); color: var(--muted); }
+.bits .rf { background: var(--hot-soft); }
+
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li { padding-left: 4px; }
+ol.steps .chk { display: block; color: var(--muted); font-size: 13.5px; }
+ul.gotchas { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 640px) { .explain { grid-template-columns: 1fr; } h1 { font-size: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .w { transition: none; } }
+</style>
+<style>
+.cw { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: .75; }
+.cw.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.fld { fill: var(--panel); stroke: currentColor; stroke-width: 1.4; }
+.fld.on { fill: var(--hot-soft); stroke: var(--hot); }
+.fld.off { fill: var(--ext); }
+.row { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+.row.on { fill: var(--hot-soft); stroke: var(--hot); stroke-width: 1.6; }
+.hexl { fill: var(--fg); font: 400 11px var(--mono); }
+.tv { fill: var(--hot); font: 600 12px var(--mono); }
+svg.im { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+.steps code { white-space: nowrap; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>imem Map</h1>
+    <p class="muted">Instruction memory for the single-cycle core. It is a 64-word array, filled from a hex file when the simulation starts, and read with no clock: the word at <code>pc</code> shows up on <code>rd</code> in the same cycle. Pick a PC to see which bits pick the word.</p>
+  </header>
+
+  <div class="stage">
+    <div class="picker" role="group" aria-label="PC value">
+      <span>pc</span>
+      <button data-pc="0">0x000</button>
+      <button data-pc="4">0x004</button>
+      <button data-pc="8">0x008</button>
+      <button data-pc="12">0x00C</button>
+      <button data-pc="252">0x0FC</button>
+      <button data-pc="256">0x100</button>
+    </div>
+    <div class="explain">
+      <div>
+        <div class="what" id="what"></div>
+        <p id="why"></p>
+      </div>
+      <div class="legend">
+        <span><i style="border-color:var(--hot)"></i>selected path</span>
+        <span><i style="border-color:var(--wire);border-top-style:dashed"></i>outside imem.v / sim only</span>
+        <span><b class="mono" style="color:var(--fg)">/6</b> width in bits</span>
+      </div>
+    </div>
+
+    <figure>
+      <div class="scroll">
+      <svg class="im" viewBox="0 0 1000 420" role="img" aria-label="imem: the 32-bit pc from the PC register is split into bits 31 to 8, which are ignored, bits 7 to 2, which form a 6-bit index, and bits 1 to 0, which are always zero. The index selects one of 64 32-bit words in RAM. The selected word drives rd, which goes to the CPU as instr. At time zero, readmemh copies prog.hex into RAM.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arr-on" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <!-- imem.v boundary -->
+        <rect class="blk" x="150" y="20" width="700" height="380" rx="6" style="fill:none"/>
+        <text class="t" x="166" y="42">imem.v</text>
+
+        <!-- PC source -->
+        <rect class="extb" x="14" y="196" width="100" height="60" rx="3"/>
+        <text class="t" x="64" y="222" text-anchor="middle">pcreg</text>
+        <text class="ts" x="64" y="240" text-anchor="middle">in datapath</text>
+        <path class="cw on" d="M114 226H188" marker-end="url(#ah)"/>
+        <text class="tw" x="124" y="218">pc</text><text class="ts" x="146" y="218">/32</text>
+        <rect class="pin" x="147" y="223" width="6" height="6"/>
+
+        <!-- bit fields -->
+        <rect class="fld off" x="190" y="206" width="150" height="40"/>
+        <rect class="fld on"  x="340" y="206" width="90"  height="40"/>
+        <rect class="fld off" x="430" y="206" width="50"  height="40"/>
+        <text class="tp" x="196" y="200">31</text><text class="tp" x="334" y="200" text-anchor="end">8</text>
+        <text class="tp" x="346" y="200">7</text><text class="tp" x="424" y="200" text-anchor="end">2</text>
+        <text class="tp" x="436" y="200">1</text><text class="tp" x="474" y="200" text-anchor="end">0</text>
+        <text class="tv" id="f-hi" x="265" y="231" text-anchor="middle"></text>
+        <text class="tv" id="f-ix" x="385" y="231" text-anchor="middle"></text>
+        <text class="tv" id="f-lo" x="455" y="231" text-anchor="middle"></text>
+        <text class="ts" x="265" y="266" text-anchor="middle">ignored</text>
+        <text class="ts" x="265" y="280" text-anchor="middle">(addresses wrap)</text>
+        <text class="ts" x="455" y="266" text-anchor="middle">ignored</text>
+        <text class="ts" x="455" y="280" text-anchor="middle">(always 00)</text>
+
+        <!-- index wire -->
+        <path class="cw on" d="M385 246V320H520V226H556" marker-end="url(#ah)"/>
+        <text class="tw" x="400" y="314">index = pc[7:2]</text><text class="ts" x="508" y="314" text-anchor="end">/6</text>
+
+        <!-- hex file -->
+        <rect class="extb" x="190" y="62" width="200" height="112" rx="3"/>
+        <text class="t" x="204" y="82">prog.hex</text>
+        <text class="hexl" x="204" y="102">00500113</text>
+        <text class="hexl" x="204" y="118">00C00193</text>
+        <text class="hexl" x="204" y="134">00310233</text>
+        <text class="hexl" x="204" y="150">06402223</text>
+        <text class="ts" x="290" y="102">addi x2,x0,5</text>
+        <text class="ts" x="290" y="118">addi x3,x0,12</text>
+        <text class="ts" x="290" y="134">add x4,x2,x3</text>
+        <text class="ts" x="290" y="150">sw x4,100(x0)</text>
+        <path class="cw" d="M390 100H556" stroke-dasharray="5 4" marker-end="url(#a)"/>
+        <text class="tw" x="400" y="92">$readmemh</text><text class="ts" x="400" y="118">once, at time 0</text>
+
+        <!-- RAM -->
+        <rect class="blk" x="558" y="56" width="200" height="320" rx="4"/>
+        <text class="t" x="658" y="76" text-anchor="middle">RAM [0:63]</text>
+        <text class="ts" x="658" y="92" text-anchor="middle">64 × reg [31:0]</text>
+        <text class="tp" x="574" y="112">idx</text><text class="tp" x="610" y="112">byte addr</text><text class="tp" x="742" y="112" text-anchor="end">word</text>
+        <g id="rows"></g>
+        <text class="tp" x="565" y="226" text-anchor="start">A</text>
+
+        <!-- output -->
+        <path class="cw on" id="out" d="M758 140H880" marker-end="url(#ah)"/>
+        <rect class="pin" x="847" y="137" width="6" height="6" id="outpin"/>
+        <text class="tw" id="outlbl" x="866" y="132">rd /32</text>
+        <text class="ts" id="outlbl2" x="866" y="156">→ instr</text>
+        <text class="tv" id="outval" x="890" y="145"></text>
+
+        <text class="ts" x="166" y="388">No clk port. rd follows pc combinationally.</text>
+      </svg>
+      </div>
+    </figure>
+  </div>
+
+  <section>
+    <h2>What goes in imem.v</h2>
+    <ol class="steps">
+      <li><b>Ports.</b> <code>pc</code> [31:0] in, <code>rd</code> [31:0] out. Separate them with commas, and leave no comma after the last one.
+        <span class="chk">Your current file uses semicolons inside the port list. That is a syntax error.</span></li>
+      <li><b>Parameters.</b> One for the size in words (64), one for the hex file name. A testbench can then load a different program by overriding the file name.
+        <span class="chk">The index width is log2 of the size. <code>$clog2</code> can work it out from the parameter.</span></li>
+      <li><b>Storage.</b> An array of 64 entries, each <code>reg [31:0]</code>. This is a Verilog memory: the width goes before the name, the depth after it.</li>
+      <li><b>Load.</b> An <code>initial</code> block that calls <code>$readmemh(file, array)</code>. It runs once at time 0 and copies one line of the file into each word, starting at word 0.
+        <span class="chk">vvp runs inside <code>build/</code>, so a path like <code>"../tests/prog.hex"</code> is relative to there.</span></li>
+      <li><b>Read.</b> One continuous assign: <code>rd</code> gets the array entry at <code>pc[7:2]</code>. No always block, no clock.</li>
+    </ol>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Why it is built this way</h2>
+      <ul class="gotchas">
+        <li><b>Bits [1:0] are dropped.</b> The PC counts bytes, and every instruction is 4 bytes, so a valid PC is always a multiple of 4. Dropping the low 2 bits turns the byte address into a word number.</li>
+        <li><b>No clock.</b> A single-cycle CPU fetches, decodes and executes in one cycle, so the instruction has to be there as soon as the PC changes. Block RAM on an FPGA reads on a clock edge, so this changes when you pipeline or synthesize.</li>
+        <li><b>Read only.</b> Nothing writes imem while the CPU runs. The file is the only way in.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Gotchas</h2>
+      <ul class="gotchas">
+        <li><b>Short file.</b> Words the file doesn't reach stay X. If the program runs past its last line, the CPU decodes garbage. End every test in a loop or a final store the testbench catches.</li>
+        <li><b>Wrap.</b> Bits [31:8] are ignored, so pc 0x100 reads word 0 again. A runaway branch looks like the program restarting.</li>
+        <li><b>Hex format.</b> One instruction per line, 8 hex digits, no <code>0x</code>. <code>//</code> comments are allowed.</li>
+        <li><b>Encodings.</b> The 4 words shown are a working first test: they store 17 at address 100.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const HEX = ["00500113","00C00193","00310233","06402223"];
+const ASM = ["addi x2,x0,5","addi x3,x0,12","add x4,x2,x3","sw x4,100(x0)"];
+const SHOWN = [0,1,2,3,null,63];
+const ROW_Y0 = 120, ROW_H = 40;
+const rowsG = document.getElementById("rows");
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+const rowRects = {};
+SHOWN.forEach((idx, i) => {
+  const y = ROW_Y0 + i * ROW_H;
+  if (idx === null) { rowsG.appendChild(el("text", {class: "ts", x: 658, y: y + 25, "text-anchor": "middle"}, "⋮  words 4–62 not in file → X")); return; }
+  const r = el("rect", {class: "row", x: 568, y: y + 4, width: 180, height: ROW_H - 8, rx: 3});
+  rowsG.appendChild(r); rowRects[idx] = {r, y: y + ROW_H / 2};
+  rowsG.appendChild(el("text", {class: "tw", x: 576, y: y + 24}, String(idx)));
+  rowsG.appendChild(el("text", {class: "tp", x: 610, y: y + 24}, "0x" + (idx * 4).toString(16).toUpperCase().padStart(3, "0")));
+  rowsG.appendChild(el("text", {class: "hexl", x: 742, y: y + 24, "text-anchor": "end"}, HEX[idx] ?? "xxxxxxxx"));
+});
+
+const bin = (v, n) => v.toString(2).padStart(n, "0");
+function show(pc) {
+  const idx = (pc >> 2) & 63, hi = pc >> 8, word = HEX[idx] ?? "xxxxxxxx";
+  document.getElementById("f-hi").textContent = "0x" + hi.toString(16).toUpperCase();
+  document.getElementById("f-ix").textContent = bin(idx, 6);
+  document.getElementById("f-lo").textContent = bin(pc & 3, 2);
+  for (const k in rowRects) rowRects[k].r.classList.toggle("on", Number(k) === idx);
+  const y = rowRects[idx].y;
+  document.getElementById("out").setAttribute("d", `M758 ${y}H880`);
+  document.getElementById("outpin").setAttribute("y", y - 3);
+  document.getElementById("outlbl").setAttribute("y", y - 8);
+  document.getElementById("outlbl2").setAttribute("y", y + 16);
+  document.getElementById("outval").setAttribute("y", y + 32);
+  document.getElementById("outval").textContent = "";
+  document.getElementById("what").textContent = `pc = 0x${pc.toString(16).toUpperCase().padStart(3, "0")} → pc[7:2] = ${bin(idx, 6)} = ${idx} → rd = ${word}`;
+  let why;
+  if (pc === 256) why = "Bits [31:8] are 0x1 but nothing looks at them, so the index wraps to 0 and imem returns the first instruction again.";
+  else if (HEX[idx]) why = `Word ${idx} holds ${ASM[idx]}. Each step of 4 in the PC moves down one word.`;
+  else why = "The file has 4 lines, so word 63 was never loaded. It reads as X, and the controller decodes garbage.";
+  document.getElementById("why").textContent = why;
+  document.querySelectorAll(".picker button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.pc) === pc)));
+}
+document.querySelectorAll(".picker button").forEach(b => b.addEventListener("click", () => show(Number(b.dataset.pc))));
+show(12);
+</script>
