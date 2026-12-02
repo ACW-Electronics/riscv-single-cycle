@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 module imem
-    #(parameter FILE = "/tests/prog.hex")(
+    #(parameter FILE = "../tests/prog.hex")(
     input [31:0] pc,
     output [31:0] rd
 );

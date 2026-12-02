@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>top.v Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: same visual system as datapath_map.html. One schematic of top.v inside its testbench, then wiring tables, then fixes for the current file. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #667085; --line: #c9d0dc;
+  --wire: #3a4456; --ctrl: #2563c9; --hot: #d96b12; --hot-soft: #fbe9da; --ext: #eef1f6;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.muted { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 6px; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picker span { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.picker button { font: 500 14px var(--mono); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer; }
+.picker button:hover { border-color: var(--hot); }
+.picker button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+.picker button:focus-visible { outline: 2px solid var(--ctrl); outline-offset: 2px; }
+
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+svg.dp { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.explain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.explain .what { font-family: var(--mono); font-size: 14px; color: var(--hot); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+
+/* SVG parts, styled from page CSS */
+.w { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .45; transition: stroke .15s, opacity .15s; }
+.w.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.bus { stroke-width: 4; }
+.bus.on { stroke-width: 5; }
+.blk { fill: var(--panel); stroke: currentColor; stroke-width: 1.6; }
+.extb { fill: var(--ext); stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 5 4; }
+.dot { fill: currentColor; }
+.t { fill: var(--fg); font: 600 13px var(--sans); }
+.ts { fill: var(--muted); font: 400 10.5px var(--mono); }
+.tw { fill: var(--fg); font: 500 11px var(--mono); }
+.tp { fill: var(--muted); font: 400 10px var(--mono); }
+.c { stroke: var(--ctrl); stroke-width: 1.6; fill: none; }
+.ct { fill: var(--ctrl); font: 500 11px var(--mono); }
+.pin { fill: var(--panel); stroke: var(--fg); stroke-width: 1.4; }
+.bw { stroke: var(--fg); stroke-width: 1.3; }
+.bwt { fill: var(--fg); font: 600 10px var(--mono); }
+.arr { fill: currentColor; } .arr-on { fill: var(--hot); } .arr-c { fill: var(--ctrl); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td code { white-space: nowrap; }
+tbody tr.hl td { background: var(--hot-soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+.bits { display: grid; grid-template-columns: 7fr 5fr 5fr 3fr 5fr 7fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.bits div { padding: 8px 4px; text-align: center; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bits div:last-child { border-right: 0; }
+.bits b { font: 600 13px var(--mono); }
+.bits small { font: 400 11px var(--mono); color: var(--muted); }
+.bits .rf { background: var(--hot-soft); }
+
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li { padding-left: 4px; }
+ol.steps .chk { display: block; color: var(--muted); font-size: 13.5px; }
+ul.gotchas { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 640px) { .explain { grid-template-columns: 1fr; } h1 { font-size: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .w { transition: none; } }
+</style>
+<style>
+body { margin: 0; }
+.cw { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: .8; }
+.cw.c { stroke: var(--ctrl); opacity: 1; }
+.cw.k { stroke-dasharray: 2 0; opacity: .55; }
+.cbox { fill: var(--panel); stroke: currentColor; stroke-width: 2.2; }
+.tf { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 6 4; opacity: .7; }
+.tl { fill: var(--fg); font: 600 15px var(--display); }
+.tb { fill: var(--ext); stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg.top { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+.fix td:first-child { white-space: nowrap; font-family: var(--mono); font-size: 13px; }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>top.v Map</h1>
+    <p class="muted"><code>top.v</code> places three parts side by side: the CPU (<code>riscv</code>, treated as a closed box), <code>imem</code> and <code>dmem</code>. Its only job is wiring. Six wires join them. Three of those wires are also top's outputs, so the testbench can watch every store.</p>
+  </header>
+
+  <div class="stage">
+    <div class="legend">
+      <span><i style="border-color:var(--wire)"></i>data wire</span>
+      <span><i style="border-color:var(--ctrl)"></i>control</span>
+      <span><i style="border-color:var(--wire);border-top-style:dashed"></i>testbench, outside top.v</span>
+      <span><b class="mono" style="color:var(--fg)">▪</b> port of top.v</span>
+    </div>
+    <figure>
+      <div class="scroll">
+      <svg class="top" viewBox="0 0 1000 530" role="img" aria-label="top.v: riscv in the middle, imem on the left, dmem on the right. riscv drives pc into imem, and imem returns instr. riscv drives dataadr, writedata and memwrite into dmem, and dmem returns readdata. dataadr, writedata and memwrite also leave top.v as outputs to the testbench checker. The testbench drives clk into riscv and dmem, and rst into riscv.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr-c" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <rect class="tf" x="10" y="10" width="980" height="510" rx="8"/>
+        <text class="tl" x="26" y="36">top_tb.v (testbench)</text>
+
+        <rect class="cbox" x="60" y="60" width="880" height="360" rx="6"/>
+        <text class="tl" x="76" y="86">top.v</text>
+
+        <!-- imem -->
+        <rect class="blk" x="100" y="160" width="120" height="130" rx="4"/>
+        <text class="t" x="160" y="222" text-anchor="middle">imem</text>
+        <text class="ts" x="160" y="238" text-anchor="middle">topimem</text>
+        <text class="tp" x="214" y="204" text-anchor="end">pc</text>
+        <text class="tp" x="214" y="264" text-anchor="end">rd</text>
+
+        <!-- riscv -->
+        <rect class="blk" x="360" y="130" width="280" height="210" rx="4" style="stroke-width:2.4"/>
+        <text class="t" x="500" y="226" text-anchor="middle" style="font-size:16px">riscv</text>
+        <text class="ts" x="500" y="244" text-anchor="middle">topriscv</text>
+        <text class="ts" x="500" y="260" text-anchor="middle">controller + datapath inside</text>
+        <text class="tp" x="366" y="204">pc</text>
+        <text class="tp" x="366" y="264">instr</text>
+        <text class="tp" x="634" y="204" text-anchor="end">aluresult</text>
+        <text class="tp" x="634" y="244" text-anchor="end">writedata</text>
+        <text class="tp" x="634" y="284" text-anchor="end">memwrite</text>
+        <text class="tp" x="634" y="314" text-anchor="end">readdata</text>
+        <text class="tp" x="440" y="334" text-anchor="middle">clk</text>
+        <text class="tp" x="500" y="334" text-anchor="middle">rst</text>
+
+        <!-- dmem -->
+        <rect class="blk" x="780" y="160" width="120" height="170" rx="4"/>
+        <text class="t" x="840" y="250" text-anchor="middle">dmem</text>
+        <text class="ts" x="840" y="266" text-anchor="middle">topdmem</text>
+        <text class="tp" x="786" y="204">a</text>
+        <text class="tp" x="786" y="244">wd</text>
+        <text class="tp" x="786" y="284">we</text>
+        <text class="tp" x="786" y="314">rd</text>
+        <text class="tp" x="840" y="324" text-anchor="middle">clk</text>
+
+        <!-- riscv <-> imem -->
+        <path class="cw" d="M360 200H222" marker-end="url(#a)"/>
+        <text class="tw" x="290" y="192" text-anchor="middle">pc</text><text class="ts" x="290" y="216" text-anchor="middle">/32</text>
+        <path class="cw" d="M220 260H358" marker-end="url(#a)"/>
+        <text class="tw" x="290" y="252" text-anchor="middle">instr</text><text class="ts" x="290" y="276" text-anchor="middle">/32</text>
+
+        <!-- riscv <-> dmem -->
+        <path class="cw" d="M640 200H778" marker-end="url(#a)"/>
+        <text class="tw" x="660" y="192">dataadr</text><text class="ts" x="770" y="192" text-anchor="end">/32</text>
+        <path class="cw" d="M640 240H778" marker-end="url(#a)"/>
+        <text class="tw" x="660" y="232">writedata</text><text class="ts" x="770" y="232" text-anchor="end">/32</text>
+        <path class="cw c" d="M640 280H778" marker-end="url(#ac)"/>
+        <text class="ct" x="660" y="272">memwrite</text><text class="ts" x="770" y="272" text-anchor="end">/1</text>
+        <path class="cw" d="M780 310H642" marker-end="url(#a)"/>
+        <text class="tw" x="752" y="326" text-anchor="end">readdata</text><text class="ts" x="772" y="326" text-anchor="end"></text>
+
+        <!-- taps to top outputs -->
+        <path class="cw" d="M700 200V418"/>
+        <path class="cw" d="M725 240V418"/>
+        <path class="cw c" d="M750 280V418"/>
+        <circle class="dot" cx="700" cy="200" r="3.4"/>
+        <circle class="dot" cx="725" cy="240" r="3.4"/>
+        <circle class="dot" cx="750" cy="280" r="3.4" style="fill:var(--ctrl)"/>
+        <path class="cw" d="M700 422V458" marker-end="url(#a)"/>
+        <path class="cw" d="M725 422V458" marker-end="url(#a)"/>
+        <path class="cw c" d="M750 422V458" marker-end="url(#ac)"/>
+        <rect class="pin" x="697" y="417" width="6" height="6"/>
+        <rect class="pin" x="722" y="417" width="6" height="6"/>
+        <rect class="pin" x="747" y="417" width="6" height="6"/>
+
+        <!-- clk / rst -->
+        <path class="cw k" d="M150 460V380H840V332" marker-end="url(#a)"/>
+        <path class="cw k" d="M440 380V342" marker-end="url(#a)"/>
+        <circle class="dot" cx="440" cy="380" r="3.4"/>
+        <path class="cw k" d="M200 460V400H500V342" marker-end="url(#a)"/>
+        <text class="tw" x="156" y="374">clk</text>
+        <text class="tw" x="206" y="394">rst</text>
+        <rect class="pin" x="147" y="417" width="6" height="6"/>
+        <rect class="pin" x="197" y="417" width="6" height="6"/>
+
+        <!-- testbench parts -->
+        <rect class="tb" x="80" y="460" width="200" height="48" rx="3"/>
+        <text class="t" x="180" y="480" text-anchor="middle">clock + reset</text>
+        <text class="ts" x="180" y="496" text-anchor="middle">clk toggles every 5 ns · rst high 2 cycles</text>
+        <rect class="tb" x="560" y="460" width="330" height="48" rx="3"/>
+        <text class="t" x="725" y="480" text-anchor="middle">checker</text>
+        <text class="ts" x="725" y="496" text-anchor="middle">on negedge: memwrite? dataadr == 100 and writedata == 17 → PASS</text>
+      </svg>
+      </div>
+      <figcaption>Inside the solid box is <code>top.v</code>. Wire names are the ones top.v uses. Labels inside each block are that module's own port names. riscv's <code>aluresult</code> port connects to top's <code>dataadr</code> wire.</figcaption>
+    </figure>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>top.v ports</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>port</th><th>dir</th><th>width</th><th>why</th></tr></thead>
+        <tbody>
+          <tr><td><code>clk</code></td><td>in</td><td class="num">1</td><td>from testbench, to riscv and dmem</td></tr>
+          <tr><td><code>rst</code></td><td>in</td><td class="num">1</td><td>from testbench, to riscv</td></tr>
+          <tr><td><code>dataadr</code></td><td>out</td><td class="num">32</td><td>lets the testbench see store addresses</td></tr>
+          <tr><td><code>writedata</code></td><td>out</td><td class="num">32</td><td>lets the testbench see store data</td></tr>
+          <tr><td><code>memwrite</code></td><td>out</td><td class="num">1</td><td>tells the testbench a store is happening</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section>
+      <h2>Wires: one driver each</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>wire</th><th>driven by</th><th>read by</th></tr></thead>
+        <tbody>
+          <tr><td><code>pc</code></td><td>riscv <code>.pc</code></td><td>imem <code>.pc</code></td></tr>
+          <tr><td><code>instr</code></td><td>imem <code>.rd</code></td><td>riscv <code>.instr</code></td></tr>
+          <tr><td><code>dataadr</code></td><td>riscv <code>.aluresult</code></td><td>dmem <code>.a</code>, top output</td></tr>
+          <tr><td><code>writedata</code></td><td>riscv <code>.writedata</code></td><td>dmem <code>.wd</code>, top output</td></tr>
+          <tr><td><code>memwrite</code></td><td>riscv <code>.memwrite</code></td><td>dmem <code>.we</code>, top output</td></tr>
+          <tr><td><code>readdata</code></td><td>dmem <code>.rd</code></td><td>riscv <code>.readdata</code></td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted" style="font-size:13.5px">The last three that are outputs need no extra declaration, since the port already is a wire. <code>pc</code>, <code>instr</code> and <code>readdata</code> each need a <code>wire [31:0]</code> line.</p>
+    </section>
+  </div>
+
+  <section>
+    <h2>Fixes for the current top.v</h2>
+    <div class="tbl"><table class="fix">
+      <thead><tr><th>line</th><th>now</th><th>change</th></tr></thead>
+      <tbody>
+        <tr><td>5–6</td><td><code>instr</code>, <code>readdata</code>, <code>pc</code>, <code>aluresult</code> are ports of top</td><td>They connect parts inside top, so they are wires, not ports. Keep <code>clk</code>, <code>rst</code> in and the three outputs above.</td></tr>
+        <tr><td>9</td><td>riscv's <code>.readdata()</code>, <code>.pc()</code>, <code>.aluresult()</code>, <code>.writedata()</code>, <code>.memwrite()</code> are empty</td><td>Fill each with its wire from the table. Empty means unconnected, so the CPU never reaches the memories.</td></tr>
+        <tr><td>11</td><td><code>.rd(instr),)</code></td><td>Trailing comma. This is the syntax error iverilog reports.</td></tr>
+        <tr><td>13</td><td><code>.rd(resultmux)</code></td><td><code>resultmux</code> doesn't exist, so iverilog makes a 1-bit wire. Use <code>readdata</code>. Use <code>dataadr</code> for <code>.a</code> as well.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted" style="font-size:13.5px">riscv.v is already fixed: the imem and dmem instances are gone from it.</p>
+  </section>
+</div>
+</body></html>

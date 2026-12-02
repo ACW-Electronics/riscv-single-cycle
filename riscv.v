@@ -20,8 +20,4 @@ module riscv(
     
     datapath riscvdatapath(.clk(clk), .rst(rst), .alusrcb(alusrcb), .regwrite(regwrite), .resultsrc(resultsrc), .pcsrc(pcsrc), .alusrca(alusrca), .immsrc(immsrc), .aluctrl(aluctrl), .instr(instr), .readdata(readdata), .zero(zero), .negative(negative), .overflow(overflow), .carry(carry), .aluresult(aluresult), .writedata(writedata), .pc(pc));
 
-    imem riscvimem(.pc(pc), .rd(instr));
-    
-    dmem riscvdmem(.clk(clk), .we(memwrite), .a(aluresult), .wd(writedata), .rd(resultmux));
-
 endmodule

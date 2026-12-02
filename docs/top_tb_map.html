@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>top_tb Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: same visual system as datapath_map.html. Block view of the testbench, then a timing diagram of the real first run, then the build steps. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #667085; --line: #c9d0dc;
+  --wire: #3a4456; --ctrl: #2563c9; --hot: #d96b12; --hot-soft: #fbe9da; --ext: #eef1f6;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e3e8f0; --muted: #98a2b3; --line: #344052;
+  --wire: #aab4c4; --ctrl: #6ea2ff; --hot: #ff9a45; --hot-soft: #3a2a1c; --ext: #1f2631; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.muted { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 6px; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picker span { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.picker button { font: 500 14px var(--mono); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer; }
+.picker button:hover { border-color: var(--hot); }
+.picker button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+.picker button:focus-visible { outline: 2px solid var(--ctrl); outline-offset: 2px; }
+
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+svg.dp { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.explain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.explain .what { font-family: var(--mono); font-size: 14px; color: var(--hot); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+
+/* SVG parts, styled from page CSS */
+.w { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .45; transition: stroke .15s, opacity .15s; }
+.w.on { stroke: var(--hot); opacity: 1; stroke-width: 2.6; }
+.bus { stroke-width: 4; }
+.bus.on { stroke-width: 5; }
+.blk { fill: var(--panel); stroke: currentColor; stroke-width: 1.6; }
+.extb { fill: var(--ext); stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 5 4; }
+.dot { fill: currentColor; }
+.t { fill: var(--fg); font: 600 13px var(--sans); }
+.ts { fill: var(--muted); font: 400 10.5px var(--mono); }
+.tw { fill: var(--fg); font: 500 11px var(--mono); }
+.tp { fill: var(--muted); font: 400 10px var(--mono); }
+.c { stroke: var(--ctrl); stroke-width: 1.6; fill: none; }
+.ct { fill: var(--ctrl); font: 500 11px var(--mono); }
+.pin { fill: var(--panel); stroke: var(--fg); stroke-width: 1.4; }
+.bw { stroke: var(--fg); stroke-width: 1.3; }
+.bwt { fill: var(--fg); font: 600 10px var(--mono); }
+.arr { fill: currentColor; } .arr-on { fill: var(--hot); } .arr-c { fill: var(--ctrl); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 28px; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td code { white-space: nowrap; }
+tbody tr.hl td { background: var(--hot-soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+.bits { display: grid; grid-template-columns: 7fr 5fr 5fr 3fr 5fr 7fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.bits div { padding: 8px 4px; text-align: center; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bits div:last-child { border-right: 0; }
+.bits b { font: 600 13px var(--mono); }
+.bits small { font: 400 11px var(--mono); color: var(--muted); }
+.bits .rf { background: var(--hot-soft); }
+
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li { padding-left: 4px; }
+ol.steps .chk { display: block; color: var(--muted); font-size: 13.5px; }
+ul.gotchas { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 640px) { .explain { grid-template-columns: 1fr; } h1 { font-size: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .w { transition: none; } }
+</style>
+<style>
+body { margin: 0; }
+.cw { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: .8; }
+.cw.c { stroke: var(--ctrl); opacity: 1; }
+.tf { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .8; }
+.tl { fill: var(--fg); font: 600 15px var(--display); }
+.proc { fill: var(--ext); stroke: currentColor; stroke-width: 1.3; }
+.code { fill: var(--fg); font: 400 11px var(--mono); }
+svg.top, svg.wave { display: block; width: 100%; min-width: 860px; height: auto; color: var(--wire); }
+.sig { fill: none; stroke: var(--fg); stroke-width: 1.6; }
+.sig.hot { stroke: var(--hot); stroke-width: 2.2; }
+.bus { fill: var(--panel); stroke: var(--fg); stroke-width: 1.3; }
+.bus.x { fill: var(--ext); }
+.bus.hot { fill: var(--hot-soft); stroke: var(--hot); }
+.bv { fill: var(--fg); font: 500 10.5px var(--mono); }
+.grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.ne { stroke: var(--ctrl); stroke-width: 1.2; stroke-dasharray: 2 3; }
+.chk { fill: var(--ctrl); font: 500 10px var(--mono); }
+.pass { fill: var(--hot); font: 700 12px var(--mono); }
+pre.snip { margin: 0; background: var(--ext); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font: 400 12.5px/1.5 var(--mono); }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>top_tb Map</h1>
+    <p class="muted">The testbench is the world around the CPU. It makes the clock, holds reset at the start, watches every store, and decides PASS or FAIL. It has no ports. Everything it does happens inside <code>initial</code> and <code>always</code> blocks that run side by side.</p>
+  </header>
+
+  <div class="stage">
+    <div class="legend">
+      <span><i style="border-color:var(--wire)"></i>signal</span>
+      <span><i style="border-color:var(--ctrl)"></i>memwrite / checker</span>
+      <span><b class="mono" style="color:var(--fg)">reg</b> driven by the testbench</span>
+      <span><b class="mono" style="color:var(--fg)">wire</b> driven by top</span>
+    </div>
+    <figure>
+      <div class="scroll">
+      <svg class="top" viewBox="0 0 1000 400" role="img" aria-label="top_tb contains four blocks around the top instance. The clock block toggles clk every 5 ns. The reset block holds rst high, then drops it at 22 ns. Both drive top. top drives dataadr, writedata and memwrite to the checker, which runs on every falling clock edge. A timeout block ends the run with FAIL if no PASS comes.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr-c" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="tf" x="10" y="10" width="980" height="380" rx="8"/>
+        <text class="tl" x="26" y="36">top_tb.v</text>
+        <text class="ts" x="110" y="36">no ports · `timescale 1ns/1ps</text>
+
+        <!-- clock -->
+        <rect class="proc" x="40" y="70" width="250" height="80" rx="4"/>
+        <text class="t" x="54" y="92">1 · clock</text>
+        <text class="code" x="54" y="114">initial clk = 0;</text>
+        <text class="code" x="54" y="132">always #5 clk = ~clk;</text>
+        <!-- reset -->
+        <rect class="proc" x="40" y="180" width="250" height="80" rx="4"/>
+        <text class="t" x="54" y="202">2 · reset</text>
+        <text class="code" x="54" y="224">initial: rst = 1;</text>
+        <text class="code" x="54" y="242">         #22 rst = 0;</text>
+        <!-- timeout -->
+        <rect class="proc" x="40" y="290" width="250" height="80" rx="4"/>
+        <text class="t" x="54" y="312">4 · timeout</text>
+        <text class="code" x="54" y="334">initial: #1000 →</text>
+        <text class="code" x="54" y="352">  FAIL, $finish</text>
+
+        <!-- DUT -->
+        <rect class="blk" x="400" y="90" width="220" height="200" rx="4" style="stroke-width:2.4"/>
+        <text class="t" x="510" y="180" text-anchor="middle" style="font-size:16px">top</text>
+        <text class="ts" x="510" y="198" text-anchor="middle">instance: riscvcpu</text>
+        <text class="ts" x="510" y="214" text-anchor="middle">riscv + imem + dmem</text>
+        <text class="tp" x="406" y="114">clk</text><text class="tp" x="406" y="234">rst</text>
+        <text class="tp" x="614" y="134" text-anchor="end">dataadr</text>
+        <text class="tp" x="614" y="174" text-anchor="end">writedata</text>
+        <text class="tp" x="614" y="214" text-anchor="end">memwrite</text>
+
+        <path class="cw" d="M290 110H398" marker-end="url(#a)"/>
+        <text class="tw" x="300" y="102">clk</text><text class="ts" x="340" y="102">reg</text>
+        <path class="cw" d="M290 230H398" marker-end="url(#a)"/>
+        <text class="tw" x="300" y="222">rst</text><text class="ts" x="340" y="222">reg</text>
+
+        <path class="cw" d="M620 130H738" marker-end="url(#a)"/>
+        <text class="tw" x="630" y="122">dataadr</text><text class="ts" x="700" y="122">wire</text>
+        <path class="cw" d="M620 170H738" marker-end="url(#a)"/>
+        <text class="tw" x="630" y="162">writedata</text><text class="ts" x="704" y="162">wire</text>
+        <path class="cw c" d="M620 210H738" marker-end="url(#ac)"/>
+        <text class="ct" x="630" y="202">memwrite</text><text class="ts" x="704" y="202">wire</text>
+
+        <!-- checker -->
+        <rect class="proc" x="740" y="70" width="230" height="200" rx="4" style="stroke:var(--ctrl)"/>
+        <text class="t" x="754" y="92">3 · checker</text>
+        <text class="code" x="754" y="114">always @(negedge clk)</text>
+        <text class="code" x="754" y="134">  if (memwrite)</text>
+        <text class="code" x="754" y="152">    if (dataadr == 100 &amp;&amp;</text>
+        <text class="code" x="754" y="170">        writedata == 17)</text>
+        <text class="code" x="754" y="188">      PASS, $finish</text>
+        <text class="code" x="754" y="206">    else</text>
+        <text class="code" x="754" y="224">      FAIL, $finish</text>
+        <text class="ts" x="754" y="254">checks between edges</text>
+
+        <!-- clk also into checker -->
+        <path class="cw" d="M340 110V60H855V68" marker-end="url(#a)" style="opacity:.5"/>
+        <circle class="dot" cx="340" cy="110" r="3.2"/>
+        <text class="ts" x="600" y="54" text-anchor="middle">clk (falling edge wakes the checker)</text>
+        <!-- dumpvars note -->
+        <text class="ts" x="400" y="322">5 · waves (optional): $dumpfile + $dumpvars → build/top_tb.vcd</text>
+        <text class="ts" x="400" y="340">gtkwave build/top_tb.vcd</text>
+      </svg>
+      </div>
+    </figure>
+  </div>
+
+  <section>
+    <h2>The first run, cycle by cycle</h2>
+    <p class="muted">These are the real values from running <code>tests/prog.hex</code> through your CPU. Reset holds the PC at 0 through two rising edges. Each later rising edge moves the PC on by 4. The checker looks at every falling edge, halfway through a cycle when everything has settled, and at 50 ns it sees the store it wants.</p>
+    <div class="stage" style="padding:12px">
+      <div class="scroll"><svg class="wave" id="wave" viewBox="0 0 1000 380" role="img" aria-label="Timing diagram from 0 to 55 ns. clk toggles every 5 ns. rst is high until 22 ns. pc is 0 from 5 to 25 ns, then 4, 8 and 0x00C. memwrite goes high when pc is 0x00C. At the falling edge at 50 ns, dataadr is 100 and writedata is 17, and the checker prints PASS."></svg></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Build it in this order</h2>
+    <ol class="steps">
+      <li><b>Signals.</b> <code>reg</code> for what the testbench drives (<code>clk</code>, <code>rst</code>), <code>wire</code> for what top drives. Your file already has this, plus the <code>top</code> instance.</li>
+      <li><b>Clock.</b> Start <code>clk</code> at 0, then flip it every 5 ns forever. That is a 10 ns period.
+        <span class="chk">Without the starting 0, clk is X, and ~X is still X. The clock never ticks.</span></li>
+      <li><b>Reset.</b> Set <code>rst</code> to 1, wait 22 ns, set it to 0. That covers two rising edges (5 and 15 ns), so pcreg loads 0.
+        <span class="chk">22, not 20: changing rst exactly on an edge races with the flop. Pick a time between edges.</span></li>
+      <li><b>Checker.</b> On each falling edge, if <code>memwrite</code> is 1, compare <code>dataadr</code> and <code>writedata</code> with 100 and 17. Print PASS or FAIL with the values, then <code>$finish</code>.
+        <span class="chk">Falling edge: the cycle's values have settled, and the store itself happens at the next rising edge.</span></li>
+      <li><b>Timeout.</b> A second <code>initial</code>: wait about 1000 ns, then print FAIL and <code>$finish</code>. A branch bug can loop forever, and without this the sim never ends.</li>
+      <li><b>Waves (optional).</b> In an <code>initial</code>: <code>$dumpfile("top_tb.vcd")</code> and <code>$dumpvars(0, top_tb)</code>. vvp runs in <code>build/</code>, so the file lands there.</li>
+      <li><b>Run.</b> <code>./sim.sh top_tb.v</code>. Expect PASS at 50 ns.</li>
+    </ol>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Seeing inside</h2>
+      <ul class="gotchas">
+        <li>A hierarchical name reaches any signal without adding ports: <code>riscvcpu.pc</code>, <code>riscvcpu.instr</code>, <code>riscvcpu.topriscv.riscvdatapath.regfile.rf[4]</code>.</li>
+        <li>A <code>$display</code> of pc and instr on each falling edge prints a trace like the one below. That is the fastest way to see where a program goes wrong.</li>
+      </ul>
+<pre class="snip">cyc 3 pc=00000004 instr=00c00193 alu=0000000c memwrite=0
+cyc 4 pc=00000008 instr=00310233 alu=00000011 memwrite=0
+cyc 5 pc=0000000c instr=06402223 alu=00000064 memwrite=1
+PASS</pre>
+    </section>
+    <section>
+      <h2>Gotchas</h2>
+      <ul class="gotchas">
+        <li><b>Other stores.</b> This program stores once, so any other store is a FAIL. Later programs store along the way. Then ignore stores to other addresses and only judge address 100.</li>
+        <li><b>X in the check.</b> <code>==</code> with an X gives X, and an <code>if</code> treats X as false. So a garbage store falls into FAIL, which is what you want. <code>!==</code> and <code>===</code> compare X exactly, if you need that.</li>
+        <li><b>Never ends.</b> If you forget <code>$finish</code> or the timeout, the clock runs forever and vvp hangs.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+{
+  const s = document.getElementById("wave");
+  const NS = "http://www.w3.org/2000/svg";
+  const X0 = 120, X1 = 980, T1 = 55, sx = t => X0 + (X1 - X0) * t / T1;
+  const rows = ["clk", "rst", "pc", "instr", "dataadr", "writedata", "memwrite", "checker"];
+  const RY = i => 30 + i * 42, H = 22;
+  let out = "";
+  for (let t = 0; t <= T1; t += 5) out += `<text class="tp" x="${sx(t)}" y="16" text-anchor="middle">${t}</text>`;
+  for (let t = 10; t <= 50; t += 10) out += `<line class="ne" x1="${sx(t)}" x2="${sx(t)}" y1="22" y2="${RY(7) + H}"/>`;
+  rows.forEach((r, i) => { out += `<text class="tw" x="10" y="${RY(i) + 15}">${r}</text>`; });
+  out += `<text class="ts" x="10" y="370">ns · dotted lines = falling edges, when the checker looks</text>`;
+  // clk
+  let p = `M${sx(0)} ${RY(0) + H}`, lv = 0;
+  for (let t = 5; t <= T1; t += 5) { const y = lv ? RY(0) + H : RY(0); p += `H${sx(t)}V${y}`; lv = 1 - lv; }
+  out += `<path class="sig" d="${p}H${sx(T1)}"/>`;
+  // rst
+  out += `<path class="sig" d="M${sx(0)} ${RY(1)}H${sx(22)}V${RY(1) + H}H${sx(T1)}"/>`;
+  out += `<text class="bv" x="${sx(22) + 4}" y="${RY(1) - 3}">22</text>`;
+  // memwrite
+  out += `<path class="sig hot" d="M${sx(0)} ${RY(6) + H}H${sx(45)}V${RY(6)}H${sx(T1)}" style="stroke:var(--ctrl)"/>`;
+  const bus = (row, segs) => segs.forEach(([a, b, v, cls]) => {
+    const x = sx(a), w = sx(b) - sx(a), y = RY(row), m = Math.min(5, w / 3);
+    out += `<path class="bus ${cls || ""}" d="M${x} ${y + H / 2}L${x + m} ${y}H${x + w - m}L${x + w} ${y + H / 2}L${x + w - m} ${y + H}H${x + m}Z"/>`;
+    out += `<text class="bv" x="${x + w / 2}" y="${y + 15}" text-anchor="middle">${v}</text>`;
+  });
+  bus(2, [[0, 5, "x", "x"], [5, 25, "000"], [25, 35, "004"], [35, 45, "008"], [45, 55, "00C", "hot"]]);
+  bus(3, [[0, 5, "x", "x"], [5, 25, "addi x2,x0,5"], [25, 35, "addi x3,x0,12"], [35, 45, "add x4,x2,x3"], [45, 55, "sw x4,100(x0)", "hot"]]);
+  bus(4, [[0, 5, "x", "x"], [5, 25, "5"], [25, 35, "12"], [35, 45, "17"], [45, 55, "100", "hot"]]);
+  bus(5, [[0, 5, "x", "x"], [5, 25, "x", "x"], [25, 35, "x", "x"], [35, 45, "12"], [45, 55, "17", "hot"]]);
+  [10, 20, 30, 40].forEach(t => { out += `<text class="chk" x="${sx(t)}" y="${RY(7) + 15}" text-anchor="middle">${t < 22 ? "rst" : "–"}</text>`; });
+  out += `<text class="pass" x="${sx(50)}" y="${RY(7) + 16}" text-anchor="middle">PASS</text>`;
+  s.innerHTML = out;
+}
+</script>
+</body></html>
